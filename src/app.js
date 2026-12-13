@@ -3,6 +3,8 @@ import express from "express";
 import cors from "cors";
 import env from "./config/env.js";
 import healthRoutes from "./routes/health.route.js";
+import authRoutes from "./routes/auth.route.js";
+import cookieParser from "cookie-parser";
 import {
   notFound,
   errorHandler,
@@ -22,7 +24,11 @@ app.use(
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 
-app.use("/api/health", healthRoutes);
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
+
+
 
 // Root endpoint
 app.get("/", (req, res) => {
@@ -31,6 +37,9 @@ app.get("/", (req, res) => {
     message: "Welcome to VoiceDesk BD API",
   });
 });
+
+app.use("/api/health", healthRoutes);
+app.use("/api/auth", authRoutes);
 
 // 404 handler
 app.use(notFound);
