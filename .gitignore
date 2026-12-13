@@ -44,3 +44,9 @@ Desktop.ini
 # Temporary files
 tmp/
 temp/
+/src/generated/prisma
+
+
+.agents
+.claude
+.windsurf
