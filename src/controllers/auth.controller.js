@@ -203,3 +203,47 @@ export const logout = (req, res) => {
     message: "Logout successful",
   });
 };
+
+export const getCurrentUser = async (req, res, next) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: {
+        userId: req.user.userId,
+      },
+      select: {
+        userId: true,
+        fullName: true,
+        email: true,
+        phone: true,
+        address: true,
+        isActive: true,
+        createdAt: true,
+        role: {
+          select: {
+            roleName: true,
+          },
+        },
+      },
+    });
+
+    if (!user || user.isActive === false) {
+      return res.status(401).json({
+        success: false,
+        message: "User account is unavailable",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "User retrieved successfully",
+      data: {
+        user: {
+          ...user,
+          userId: user.userId.toString(),
+        },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
