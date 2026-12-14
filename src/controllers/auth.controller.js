@@ -1,9 +1,7 @@
-
-import prisma from "../config/prisma.js";
-import { hashPassword } from "../utils/password.util.js";
-import { comparePassword } from "../utils/password.util.js";
-import { generateAccessToken } from "../utils/jwt.util.js";
 import env from "../config/env.js";
+import prisma from "../config/prisma.js";
+import { generateAccessToken } from "../utils/jwt.util.js";
+import { comparePassword, hashPassword } from "../utils/password.util.js";
 
 export const register = async (req, res, next) => {
   try {
@@ -15,7 +13,6 @@ export const register = async (req, res, next) => {
         message: "Full name, email and password are required",
       });
     }
-
 
     const normalizedName = fullName.trim();
     const normalizedEmail = email.trim().toLowerCase();
@@ -50,7 +47,6 @@ export const register = async (req, res, next) => {
       });
     }
 
-
     const citizenRole = await prisma.role.findUnique({
       where: {
         roleName: "CITIZEN",
@@ -64,9 +60,7 @@ export const register = async (req, res, next) => {
       });
     }
 
-
     const passwordHash = await hashPassword(password);
-
 
     const user = await prisma.user.create({
       data: {
@@ -93,16 +87,16 @@ export const register = async (req, res, next) => {
       },
     });
 
-   return res.status(201).json({
-  success: true,
-  message: "Account registered successfully",
-  data: {
-    user: {
-      ...user,
-      userId: user.userId.toString(),
-    },
-  },
-});
+    return res.status(201).json({
+      success: true,
+      message: "Account registered successfully",
+      data: {
+        user: {
+          ...user,
+          userId: user.userId.toString(),
+        },
+      },
+    });
   } catch (error) {
     next(error);
   }
@@ -112,7 +106,6 @@ export const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
-   
     if (
       typeof email !== "string" ||
       typeof password !== "string" ||
@@ -127,7 +120,6 @@ export const login = async (req, res, next) => {
 
     const normalizedEmail = email.trim().toLowerCase();
 
-  
     const user = await prisma.user.findFirst({
       where: {
         email: {
@@ -143,14 +135,13 @@ export const login = async (req, res, next) => {
         },
       },
     });
-  
+
     if (!user || !(await comparePassword(password, user.passwordHash))) {
       return res.status(401).json({
         success: false,
         message: "Invalid email or password",
       });
     }
-
 
     if (user.isActive === false) {
       return res.status(403).json({
@@ -168,7 +159,6 @@ export const login = async (req, res, next) => {
       maxAge: 15 * 60 * 1000,
       path: "/",
     });
-
 
     return res.status(200).json({
       success: true,

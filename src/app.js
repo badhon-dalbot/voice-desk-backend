@@ -9,6 +9,7 @@ import {
   notFound,
   errorHandler,
 } from "./middlewares/error.middleware.js";
+import adminRoutes from "./routes/admin.route.js";
 
 const app = express();
 
@@ -40,7 +41,7 @@ app.get("/", (req, res) => {
 
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
-
+app.use("/api/admin", adminRoutes);
 // 404 handler
 app.use(notFound);
 
