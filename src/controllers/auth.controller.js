@@ -7,20 +7,41 @@ export const register = async (req, res, next) => {
   try {
     const { fullName, email, password, phone, address } = req.body;
 
-    if (!fullName || !email || !password) {
+    // Required field validation
+    if (
+      typeof fullName !== "string" ||
+      typeof phone !== "string" ||
+      typeof password !== "string" ||
+      !fullName.trim() ||
+      !phone.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Full name, email and password are required",
+        message: "Full name, phone number and password are required",
       });
     }
 
     const normalizedName = fullName.trim();
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedPhone = phone.trim();
 
-    if (!normalizedName || !normalizedEmail) {
+    // Email is optional
+    if (email !== undefined && email !== null && typeof email !== "string") {
       return res.status(400).json({
         success: false,
-        message: "Full name and email cannot be empty",
+        message: "Invalid email address",
+      });
+    }
+
+    const normalizedEmail = email?.trim().toLowerCase() || null;
+
+    if (
+      normalizedEmail &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid email address",
       });
     }
 
@@ -31,20 +52,37 @@ export const register = async (req, res, next) => {
       });
     }
 
-    const existingUser = await prisma.user.findFirst({
+    // Check duplicate phone number
+    const existingPhone = await prisma.user.findFirst({
       where: {
-        email: {
-          equals: normalizedEmail,
-          mode: "insensitive",
-        },
+        phone: normalizedPhone,
       },
     });
 
-    if (existingUser) {
+    if (existingPhone) {
       return res.status(409).json({
         success: false,
-        message: "Email address is already registered",
+        message: "Phone number is already registered",
       });
+    }
+
+    // Check duplicate email only if provided
+    if (normalizedEmail) {
+      const existingEmail = await prisma.user.findFirst({
+        where: {
+          email: {
+            equals: normalizedEmail,
+            mode: "insensitive",
+          },
+        },
+      });
+
+      if (existingEmail) {
+        return res.status(409).json({
+          success: false,
+          message: "Email address is already registered",
+        });
+      }
     }
 
     const citizenRole = await prisma.role.findUnique({
@@ -66,10 +104,11 @@ export const register = async (req, res, next) => {
       data: {
         fullName: normalizedName,
         email: normalizedEmail,
+        phone: normalizedPhone,
         passwordHash,
-        phone: phone?.trim() || null,
         address: address?.trim() || null,
         roleId: citizenRole.roleId,
+        isPhoneVerified: false,
       },
       select: {
         userId: true,
@@ -78,6 +117,7 @@ export const register = async (req, res, next) => {
         phone: true,
         address: true,
         isActive: true,
+        isPhoneVerified: true,
         createdAt: true,
         role: {
           select: {
@@ -104,29 +144,34 @@ export const register = async (req, res, next) => {
 
 export const login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { identifier, password } = req.body;
 
     if (
-      typeof email !== "string" ||
+      typeof identifier !== "string" ||
       typeof password !== "string" ||
-      !email.trim() ||
+      !identifier.trim() ||
       !password
     ) {
       return res.status(400).json({
         success: false,
-        message: "Email and password are required",
+        message: "Phone number/email and password are required",
       });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedIdentifier = identifier.trim();
+    const isEmail = normalizedIdentifier.includes("@");
 
     const user = await prisma.user.findFirst({
-      where: {
-        email: {
-          equals: normalizedEmail,
-          mode: "insensitive",
-        },
-      },
+      where: isEmail
+        ? {
+            email: {
+              equals: normalizedIdentifier.toLowerCase(),
+              mode: "insensitive",
+            },
+          }
+        : {
+            phone: normalizedIdentifier,
+          },
       include: {
         role: {
           select: {
@@ -139,7 +184,17 @@ export const login = async (req, res, next) => {
     if (!user || !(await comparePassword(password, user.passwordHash))) {
       return res.status(401).json({
         success: false,
-        message: "Invalid email or password",
+        message: "Invalid phone number/email or password",
+      });
+    }
+
+    // Citizens must use phone; staff must use email.
+    const isCitizen = user.role.roleName === "CITIZEN";
+
+    if ((isEmail && isCitizen) || (!isEmail && !isCitizen)) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid phone number/email or password",
       });
     }
 
