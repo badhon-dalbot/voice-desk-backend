@@ -125,6 +125,14 @@ export const createComplaint = async (req, res, next) => {
             imageUrl: image.imageUrl,
           })),
         },
+        statusHistory: {
+          create: {
+            previousStatus: null,
+            newStatus: "SUBMITTED",
+            changedBy: req.user.userId,
+            note: "Complaint submitted",
+          },
+        },
       },
       select: {
         complaintId: true,
@@ -328,6 +336,67 @@ export const getComplaintDetails = async (req, res, next) => {
             imageId: image.imageId.toString(),
           })),
         },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getComplaintStatusHistory = async (req, res, next) => {
+  try {
+    const complaintId = req.params.complaintId;
+
+    if (!/^\d+$/.test(complaintId) || BigInt(complaintId) <= 0n) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid complaint ID",
+      });
+    }
+
+    const complaint = await prisma.complaint.findFirst({
+      where: {
+        complaintId: BigInt(complaintId),
+        citizenId: req.user.userId,
+      },
+      select: {
+        complaintId: true,
+        statusHistory: {
+          orderBy: [{ createdAt: "asc" }, { historyId: "asc" }],
+          select: {
+            historyId: true,
+            previousStatus: true,
+            newStatus: true,
+            note: true,
+            changedBy: true,
+            createdAt: true,
+            actor: {
+              select: {
+                fullName: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!complaint) {
+      return res.status(404).json({
+        success: false,
+        message: "Complaint not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Complaint status history retrieved successfully",
+      data: {
+        complaintId: complaint.complaintId.toString(),
+        history: complaint.statusHistory.map((item) => ({
+          ...item,
+          historyId: item.historyId.toString(),
+          changedBy: item.changedBy?.toString() ?? null,
+        })),
       },
     });
   } catch (error) {

@@ -46,6 +46,7 @@ model Complaint {
   department         Department?        @relation(fields: [departmentId], references: [departmentId], onUpdate: NoAction, map: "fk_complaint_department")
   submitter          User               @relation("ComplaintSubmitter", fields: [submittedBy], references: [userId], onDelete: NoAction, onUpdate: NoAction, map: "fk_complaint_submitter")
   images ComplaintImage[]
+  statusHistory ComplaintStatusHistory[]
 
   @@index([categoryId], map: "idx_complaints_category")
   @@index([citizenId], map: "idx_complaints_citizen")
@@ -112,6 +113,7 @@ model User {
   submittedComplaints Complaint[] @relation("ComplaintSubmitter")
   department          Department? @relation(fields: [departmentId], references: [departmentId], onUpdate: NoAction, map: "fk_user_department")
   role                Role        @relation(fields: [roleId], references: [roleId], onDelete: NoAction, onUpdate: NoAction, map: "fk_user_role")
+  statusChanges ComplaintStatusHistory[] @relation("ComplaintStatusHistoryActor")
 
   @@index([departmentId], map: "idx_users_department")
   @@index([roleId], map: "idx_users_role")
@@ -140,4 +142,22 @@ enum ComplaintStatus {
   REJECTED
 
   @@map("complaint_status")
+}
+
+
+model ComplaintStatusHistory {
+  historyId    BigInt          @id @default(autoincrement()) @map("history_id")
+  complaintId  BigInt          @map("complaint_id")
+  changedBy    BigInt?         @map("changed_by")
+  previousStatus ComplaintStatus? @map("previous_status")
+  newStatus    ComplaintStatus @map("new_status")
+  note         String?         @db.Text
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  complaint Complaint @relation(fields: [complaintId], references: [complaintId], onDelete: Cascade)
+  actor     User?     @relation("ComplaintStatusHistoryActor", fields: [changedBy], references: [userId], onDelete: SetNull)
+
+  @@index([complaintId, createdAt], map: "idx_complaint_status_history_complaint")
+  @@index([changedBy], map: "idx_complaint_status_history_actor")
+  @@map("complaint_status_history")
 }

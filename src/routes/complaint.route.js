@@ -3,6 +3,7 @@ import { ROLES } from "../constants/roles.js";
 import {
   createComplaint,
   getComplaintDetails,
+  getComplaintStatusHistory,
   getMyComplaints,
 } from "../controllers/complaint.controller.js";
 import { authenticate } from "../middlewares/auth.middleware.js";
@@ -24,6 +25,13 @@ router.get(
   authenticate,
   authorize(ROLES.CITIZEN),
   getMyComplaints,
+);
+
+router.get(
+  "/:complaintId/history",
+  authenticate,
+  authorize(ROLES.CITIZEN),
+  getComplaintStatusHistory,
 );
 
 router.get(
