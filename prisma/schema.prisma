@@ -45,6 +45,7 @@ model Complaint {
   citizen            User?              @relation("ComplaintCitizen", fields: [citizenId], references: [userId], onUpdate: NoAction, map: "fk_complaint_citizen")
   department         Department?        @relation(fields: [departmentId], references: [departmentId], onUpdate: NoAction, map: "fk_complaint_department")
   submitter          User               @relation("ComplaintSubmitter", fields: [submittedBy], references: [userId], onDelete: NoAction, onUpdate: NoAction, map: "fk_complaint_submitter")
+  images ComplaintImage[]
 
   @@index([categoryId], map: "idx_complaints_category")
   @@index([citizenId], map: "idx_complaints_citizen")
@@ -54,6 +55,18 @@ model Complaint {
   @@index([status], map: "idx_complaints_status")
   @@index([submittedBy], map: "idx_complaints_submitter")
   @@map("complaints")
+}
+
+model ComplaintImage {
+  imageId     BigInt    @id @default(autoincrement()) @map("image_id")
+  complaintId BigInt    @map("complaint_id")
+  imageUrl    String    @map("image_url") @db.Text
+  createdAt   DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  complaint Complaint @relation(fields: [complaintId], references: [complaintId], onDelete: Cascade)
+
+  @@index([complaintId], map: "idx_complaint_images_complaint")
+  @@map("complaint_images")
 }
 
 model Department {

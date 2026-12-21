@@ -1,10 +1,12 @@
-
 import "dotenv/config";
 
 const requiredEnvVariables = [
   "DATABASE_URL",
   "DIRECT_URL",
   "JWT_SECRET",
+  "CLOUDINARY_CLOUD_NAME",
+  "CLOUDINARY_API_KEY",
+  "CLOUDINARY_API_SECRET",
 ];
 
 for (const variable of requiredEnvVariables) {
@@ -25,6 +27,10 @@ const env = {
   FRONTEND_URL: process.env.FRONTEND_URL || "http://localhost:5173",
   JWT_SECRET: process.env.JWT_SECRET,
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "15m",
+
+  CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
+  CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
+  CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
 };
 
 if (!Number.isInteger(env.PORT) || env.PORT < 1 || env.PORT > 65535) {

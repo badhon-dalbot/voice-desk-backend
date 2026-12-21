@@ -1,4 +1,5 @@
 import prisma from "../config/prisma.js";
+import { uploadImage } from "../services/cloudinary.service.js";
 
 export const createComplaint = async (req, res, next) => {
   try {
@@ -32,8 +33,10 @@ export const createComplaint = async (req, res, next) => {
 
     let parsedCategoryId = null;
 
-    if (categoryId !== undefined && categoryId !== null) {
-      if (!Number.isInteger(categoryId) || categoryId <= 0) {
+    if (categoryId !== undefined && categoryId !== null && categoryId !== "") {
+      parsedCategoryId = Number(categoryId);
+
+      if (!Number.isInteger(parsedCategoryId) || parsedCategoryId <= 0) {
         return res.status(400).json({
           success: false,
           message: "Invalid category ID",
@@ -41,9 +44,7 @@ export const createComplaint = async (req, res, next) => {
       }
 
       const category = await prisma.category.findUnique({
-        where: {
-          categoryId,
-        },
+        where: { categoryId: parsedCategoryId },
       });
 
       if (!category) {
@@ -52,8 +53,6 @@ export const createComplaint = async (req, res, next) => {
           message: "Category not found",
         });
       }
-
-      parsedCategoryId = categoryId;
     }
 
     if (
@@ -67,19 +66,25 @@ export const createComplaint = async (req, res, next) => {
       });
     }
 
+    const parsedLatitude =
+      latitude !== undefined && latitude !== null && latitude !== ""
+        ? Number(latitude)
+        : null;
+
+    const parsedLongitude =
+      longitude !== undefined && longitude !== null && longitude !== ""
+        ? Number(longitude)
+        : null;
+
     if (
-      (latitude !== undefined &&
-        latitude !== null &&
-        (typeof latitude !== "number" ||
-          !Number.isFinite(latitude) ||
-          latitude < -90 ||
-          latitude > 90)) ||
-      (longitude !== undefined &&
-        longitude !== null &&
-        (typeof longitude !== "number" ||
-          !Number.isFinite(longitude) ||
-          longitude < -180 ||
-          longitude > 180))
+      (parsedLatitude !== null &&
+        (!Number.isFinite(parsedLatitude) ||
+          parsedLatitude < -90 ||
+          parsedLatitude > 90)) ||
+      (parsedLongitude !== null &&
+        (!Number.isFinite(parsedLongitude) ||
+          parsedLongitude < -180 ||
+          parsedLongitude > 180))
     ) {
       return res.status(400).json({
         success: false,
@@ -87,12 +92,20 @@ export const createComplaint = async (req, res, next) => {
       });
     }
 
+    const uploadedImages = [];
+
+    if (req.files?.length) {
+      for (const file of req.files) {
+        const uploadedImage = await uploadImage(file.buffer);
+        uploadedImages.push(uploadedImage);
+      }
+    }
+
     const trackingNumber = `VD-${Date.now()}-${Math.random()
       .toString(36)
       .slice(2, 7)
       .toUpperCase()}`;
 
-    // 5. Create complaint
     const complaint = await prisma.complaint.create({
       data: {
         trackingNumber,
@@ -102,10 +115,16 @@ export const createComplaint = async (req, res, next) => {
         description: description.trim(),
         categoryId: parsedCategoryId,
         locationAddress: locationAddress?.trim() || null,
-        latitude,
-        longitude,
+        latitude: parsedLatitude,
+        longitude: parsedLongitude,
         inputType: "TEXT",
         status: "SUBMITTED",
+
+        images: {
+          create: uploadedImages.map((image) => ({
+            imageUrl: image.imageUrl,
+          })),
+        },
       },
       select: {
         complaintId: true,
@@ -120,6 +139,12 @@ export const createComplaint = async (req, res, next) => {
         inputType: true,
         status: true,
         createdAt: true,
+        images: {
+          select: {
+            imageId: true,
+            imageUrl: true,
+          },
+        },
       },
     });
 
@@ -133,6 +158,10 @@ export const createComplaint = async (req, res, next) => {
           departmentId: complaint.departmentId?.toString() ?? null,
           latitude: complaint.latitude?.toString() ?? null,
           longitude: complaint.longitude?.toString() ?? null,
+          images: complaint.images.map((image) => ({
+            imageId: image.imageId.toString(),
+            imageUrl: image.imageUrl,
+          })),
         },
       },
     });
