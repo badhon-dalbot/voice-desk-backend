@@ -2,6 +2,7 @@ import { Router } from "express";
 import { ROLES } from "../constants/roles.js";
 import {
   createComplaint,
+  getComplaintDetails,
   getMyComplaints,
 } from "../controllers/complaint.controller.js";
 import { authenticate } from "../middlewares/auth.middleware.js";
@@ -10,13 +11,6 @@ import upload from "../middlewares/upload.middleware.js";
 
 const router = Router();
 
-router.get(
-  "/my-complaints",
-  authenticate,
-  authorize(ROLES.CITIZEN),
-  getMyComplaints,
-);
-
 router.post(
   "/",
   authenticate,
@@ -24,11 +18,19 @@ router.post(
   upload.array("images", 5),
   createComplaint,
 );
-router.get("test-router", (req, res) => {
-  res.json({
-    success: true,
-    message: "Complaint router is working",
-  });
-});
+
+router.get(
+  "/my-complaints",
+  authenticate,
+  authorize(ROLES.CITIZEN),
+  getMyComplaints,
+);
+
+router.get(
+  "/:complaintId",
+  authenticate,
+  authorize(ROLES.CITIZEN),
+  getComplaintDetails,
+);
 
 export default router;

@@ -249,3 +249,88 @@ export const getMyComplaints = async (req, res, next) => {
     next(error);
   }
 };
+
+export const getComplaintDetails = async (req, res, next) => {
+  try {
+    const complaintId = req.params.complaintId;
+
+    if (!/^\d+$/.test(complaintId) || BigInt(complaintId) <= 0n) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid complaint ID",
+      });
+    }
+
+    const complaint = await prisma.complaint.findFirst({
+      where: {
+        complaintId: BigInt(complaintId),
+        citizenId: req.user.userId,
+      },
+      select: {
+        complaintId: true,
+        trackingNumber: true,
+        title: true,
+        description: true,
+        locationAddress: true,
+        latitude: true,
+        longitude: true,
+        severity: true,
+        urgencyScore: true,
+        status: true,
+        inputType: true,
+        originalTranscript: true,
+        complainantName: true,
+        complainantPhone: true,
+        createdAt: true,
+        updatedAt: true,
+        resolvedAt: true,
+
+        category: {
+          select: {
+            categoryName: true,
+          },
+        },
+
+        department: {
+          select: {
+            departmentName: true,
+          },
+        },
+
+        images: {
+          select: {
+            imageId: true,
+            imageUrl: true,
+            createdAt: true,
+          },
+        },
+      },
+    });
+
+    if (!complaint) {
+      return res.status(404).json({
+        success: false,
+        message: "Complaint not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        complaint: {
+          ...complaint,
+          complaintId: complaint.complaintId.toString(),
+          latitude: complaint.latitude?.toString() ?? null,
+          longitude: complaint.longitude?.toString() ?? null,
+          urgencyScore: complaint.urgencyScore?.toString() ?? null,
+          images: complaint.images.map((image) => ({
+            ...image,
+            imageId: image.imageId.toString(),
+          })),
+        },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
