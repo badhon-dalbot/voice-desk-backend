@@ -209,6 +209,12 @@ export const getMyComplaints = async (req, res, next) => {
           status: true,
           createdAt: true,
           resolvedAt: true,
+          images: {
+            select: {
+              imageId: true,
+              imageUrl: true,
+            },
+          },
         },
         orderBy: {
           createdAt: "desc",
@@ -226,6 +232,10 @@ export const getMyComplaints = async (req, res, next) => {
         complaints: complaints.map((complaint) => ({
           ...complaint,
           complaintId: complaint.complaintId.toString(),
+          images: complaint.images.map((image) => ({
+            ...image,
+            imageId: image.imageId.toString(),
+          })),
         })),
         pagination: {
           currentPage: page,
