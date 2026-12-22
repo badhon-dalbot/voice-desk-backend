@@ -1,4 +1,5 @@
 import prisma from "../config/prisma.js";
+import { OFFICER_STATUS_TRANSITIONS } from "../constants/complaintStatusTransitions.js";
 import { uploadImage } from "../services/cloudinary.service.js";
 
 export const createComplaint = async (req, res, next) => {
@@ -397,6 +398,118 @@ export const getComplaintStatusHistory = async (req, res, next) => {
           historyId: item.historyId.toString(),
           changedBy: item.changedBy?.toString() ?? null,
         })),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateComplaintStatus = async (req, res, next) => {
+  try {
+    const { complaintId } = req.params;
+    const { status, note } = req.body;
+
+    if (!/^\d+$/.test(complaintId) || BigInt(complaintId) <= 0n) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid complaint ID",
+      });
+    }
+
+    if (typeof status !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Status is required",
+      });
+    }
+
+    if (note !== undefined && note !== null && typeof note !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Note must be a string",
+      });
+    }
+
+    if (note?.trim().length > 1000) {
+      return res.status(400).json({
+        success: false,
+        message: "Note cannot exceed 1000 characters",
+      });
+    }
+
+    const complaint = await prisma.complaint.findFirst({
+      where: {
+        complaintId: BigInt(complaintId),
+        departmentId: req.user.departmentId,
+      },
+      select: {
+        complaintId: true,
+        status: true,
+        trackingNumber: true,
+      },
+    });
+
+    if (!complaint) {
+      return res.status(404).json({
+        success: false,
+        message: "Complaint not found in your department",
+      });
+    }
+
+    const currentStatus = complaint.status;
+
+    const allowedStatuses = OFFICER_STATUS_TRANSITIONS[currentStatus] || [];
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot change status from ${currentStatus} to ${status}`,
+      });
+    }
+
+    const updatedComplaint = await prisma.$transaction(async (tx) => {
+      const updated = await tx.complaint.update({
+        where: {
+          complaintId: complaint.complaintId,
+        },
+        data: {
+          status,
+          updatedAt: new Date(),
+          ...(status === "RESOLVED" && {
+            resolvedAt: new Date(),
+          }),
+        },
+        select: {
+          complaintId: true,
+          trackingNumber: true,
+          status: true,
+          updatedAt: true,
+          resolvedAt: true,
+        },
+      });
+
+      await tx.complaintStatusHistory.create({
+        data: {
+          complaintId: complaint.complaintId,
+          changedBy: req.user.userId,
+          previousStatus: currentStatus,
+          newStatus: status,
+          note: note?.trim() || null,
+        },
+      });
+
+      return updated;
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Complaint status updated successfully",
+      data: {
+        complaint: {
+          ...updatedComplaint,
+          complaintId: updatedComplaint.complaintId.toString(),
+        },
       },
     });
   } catch (error) {

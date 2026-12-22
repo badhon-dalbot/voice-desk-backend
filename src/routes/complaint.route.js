@@ -5,8 +5,10 @@ import {
   getComplaintDetails,
   getComplaintStatusHistory,
   getMyComplaints,
+  updateComplaintStatus,
 } from "../controllers/complaint.controller.js";
 import { authenticate } from "../middlewares/auth.middleware.js";
+import { authorizeDepartment } from "../middlewares/department.middleware.js";
 import { authorize } from "../middlewares/role.middleware.js";
 import upload from "../middlewares/upload.middleware.js";
 
@@ -32,6 +34,14 @@ router.get(
   authenticate,
   authorize(ROLES.CITIZEN),
   getComplaintStatusHistory,
+);
+
+router.patch(
+  "/:complaintId/status",
+  authenticate,
+  authorize(ROLES.OFFICER),
+  authorizeDepartment,
+  updateComplaintStatus,
 );
 
 router.get(
